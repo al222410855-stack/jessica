@@ -1234,3 +1234,36 @@ body.is-wish .idle-glow { animation: wish-glow 2.6s ease-out 1; }
   .js [data-reveal],
   .js [data-words] .w { transition: none; }
 }
+
+/* ==========================================================================
+   Pantallas tactiles: sin blur, sin grano y sin animacion continua
+   ========================================================================== */
+@media (pointer: coarse) {
+  :root { --glass-bg: rgba(20, 11, 35, 0.9); }
+  .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .bg__grain { display: none; }
+  .letter__scroll { -webkit-mask-image: none; mask-image: none; }
+  .js .ch,
+  .js [data-reveal],
+  .js [data-words] .w { filter: none; }
+
+  .plant { opacity: 0; }
+  .plant.is-grown { opacity: 1; animation: plant-in 1.4s var(--ease-out) both; }
+  .plant.is-alive { animation: none; }
+  .draw { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; }
+  .bloom,
+  .unfold,
+  .pop { transform: none; animation: none; }
+  .fade { opacity: var(--o, 1); animation: none; }
+  .glint { display: none; }
+  .is-alive .breathe,
+  .is-alive .idle-sway,
+  .is-alive .idle-glow { animation: none; }
+  .garden { transition: opacity 1s ease, visibility 0s; }
+  body:has(.stage.is-open) .garden { opacity: 0; visibility: hidden; transition: opacity 1s ease, visibility 0s 1s; }
+}
+
+@keyframes plant-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: none; }
+}

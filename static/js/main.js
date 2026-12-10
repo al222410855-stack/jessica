@@ -31,6 +31,7 @@
 
   const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const FINE = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const TOUCH = window.matchMedia('(pointer: coarse)').matches;
 
   const rng = (seed) => {
     let a = seed >>> 0;
@@ -150,7 +151,7 @@
     }
 
     resize() {
-      this.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      this.dpr = TOUCH ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
       this.w = window.innerWidth;
       this.h = window.innerHeight;
       this.canvas.width = Math.round(this.w * this.dpr);
@@ -207,7 +208,7 @@
     }
 
     populate() {
-      const total = Math.round(clamp((this.w * this.h) / 17000, 26, 120) * state.quality);
+      const total = Math.round(clamp((this.w * this.h) / 17000, 26, 120) * state.quality * (TOUCH ? 0.6 : 1));
       this.drops = [];
       this.tiers.forEach((t, ti) => {
         const n = Math.max(3, Math.round(total * t.share));
@@ -238,6 +239,7 @@
     flare() { this.flareValue = 1; }
 
     frame(dt, time) {
+      if (TOUCH && !REDUCED) { this.acc = (this.acc || 0) + dt; if (this.acc < 1 / 30) return; dt = this.acc; this.acc = 0; }
       const { ctx, dpr } = this;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -300,7 +302,7 @@
     constructor(canvas) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
-      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.dpr = TOUCH ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       this.w = 0;
       this.h = 0;
       this.cache = {};
@@ -323,7 +325,7 @@
     }
 
     resize() {
-      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.dpr = TOUCH ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       this.w = window.innerWidth;
       this.h = window.innerHeight;
       this.canvas.width = Math.round(this.w * this.dpr);
@@ -392,9 +394,9 @@
     }
 
     seedAmbient() {
-      const motes = Math.round((FINE ? 46 : 26) * state.quality);
+      const motes = Math.round((FINE ? 46 : TOUCH ? 12 : 26) * state.quality);
       this.motes = Array.from({ length: motes }, () => this.makeMote(true));
-      const petals = Math.round((FINE ? 9 : 5) * state.quality);
+      const petals = Math.round((FINE ? 9 : TOUCH ? 3 : 5) * state.quality);
       this.petals = Array.from({ length: petals }, () => this.makePetal(true, false));
     }
 
@@ -532,11 +534,12 @@
     }
 
     celebrate() {
-      this.fireworks(REDUCED ? 1 : 3);
+      this.fireworks(REDUCED ? 1 : TOUCH ? 2 : 3);
       this.petalShower(REDUCED ? 6 : 26);
     }
 
     frame(dt, time) {
+      if (TOUCH) { this.acc = (this.acc || 0) + dt; if (this.acc < 1 / 30) return; dt = this.acc; this.acc = 0; }
       const { ctx, dpr } = this;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -1162,9 +1165,14 @@
         const key = el.dataset.plant;
         const spec = SPECS[key];
         if (!spec) return;
-        const end = buildPlant(el, key, spec);
-        css(el, { sd: `${12 + i * 2}s`, sdelay: `-${i * 3}s` });
-        setTimeout(() => el.classList.add('is-alive'), (REDUCED ? 0 : end + 0.8) * 1000);
+        const build = () => {
+          const end = buildPlant(el, key, spec);
+          css(el, { sd: `${12 + i * 2}s`, sdelay: `-${i * 3}s` });
+          el.classList.add('is-grown');
+          setTimeout(() => el.classList.add('is-alive'), (REDUCED ? 0 : end + 0.8) * 1000);
+        };
+        if (TOUCH) setTimeout(build, 150 + i * 350);
+        else build();
       });
 
       if (!REDUCED && FINE) {
@@ -1191,6 +1199,7 @@
      ====================================================================== */
   const Interactions = {
     aura() {
+      if (TOUCH) return;
       document.addEventListener(
         'pointermove',
         (e) => {
@@ -1502,8 +1511,9 @@
     setupWave() {
       const c = this.canvas;
       if (!c) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = TOUCH ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       const r = c.getBoundingClientRect();
+      this.idleDrawn = false;
       this.wave = { w: Math.max(40, r.width), h: Math.max(16, r.height), dpr };
       c.width = Math.round(this.wave.w * dpr);
       c.height = Math.round(this.wave.h * dpr);
@@ -1542,7 +1552,9 @@
       state.mid = lerp(state.mid, mid, 0.3);
       state.high = lerp(state.high, high, 0.3);
 
-      this.drawWave(time);
+      const idle = TOUCH && !playing && state.level < 0.002;
+      if (!idle || !this.idleDrawn) this.drawWave(time);
+      this.idleDrawn = idle;
     }
 
     drawWave(time) {
@@ -1565,7 +1577,7 @@
       for (const L of layers) {
         ctx.strokeStyle = L.c;
         ctx.shadowColor = L.c;
-        ctx.shadowBlur = 6 * dpr;
+        ctx.shadowBlur = TOUCH ? 0 : 6 * dpr;
         ctx.beginPath();
         for (let x = 0; x <= w; x += 2) {
           const u = x / w;
@@ -1675,7 +1687,7 @@
         setTimeout(() => document.body.classList.remove('is-wish'), 2800);
         const r = btn.getBoundingClientRect();
         app.fx.burst(r.left + r.width / 2, r.top + r.height / 2, { n: 26, ring: true, speed: [170, 170], g: 30 });
-        app.fx.fireworks(REDUCED ? 1 : 4);
+        app.fx.fireworks(REDUCED ? 1 : TOUCH ? 2 : 4);
         app.rain.flare();
         msg.classList.remove('is-on');
         setTimeout(() => {
